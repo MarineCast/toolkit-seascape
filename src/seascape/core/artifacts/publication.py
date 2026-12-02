@@ -230,6 +230,11 @@ class TransactionalFamilyPublisher(
         self._items[final] = {"candidate": candidate, "terminal": bool(terminal)}
         return candidate
 
+    def stage_delete(self, destination: str | Path) -> None:
+        """Retire a declared artifact with the same rollback journal as replacements."""
+        self.stage_path(destination)
+        self._items[Path(destination).resolve()]["delete"] = True
+
     def stage_manifest_path(self, destination: str | Path) -> Path:
         """Stage the transaction's terminal manifest."""
 
@@ -327,7 +332,7 @@ class TransactionalFamilyPublisher(
         missing = [
             item["candidate"]
             for item in self._items.values()
-            if not item["candidate"].exists()
+            if not item.get("delete") and not item["candidate"].exists()
         ]
         if missing:
             raise FileNotFoundError(f"Staged artifact is missing: {missing[0]}")
@@ -360,6 +365,7 @@ class TransactionalFamilyPublisher(
                     "backed_up": False,
                     "promoted": False,
                     "terminal": item["terminal"],
+                    "delete": item.get("delete", False),
                 }
             )
         try:
@@ -375,7 +381,8 @@ class TransactionalFamilyPublisher(
                     _fsync_directory(backup.parent)
                     item["backed_up"] = True
                     self._write_journal(self.journal, payload)
-                os.replace(candidate, destination)
+                if not item.get("delete"):
+                    os.replace(candidate, destination)
                 _fsync_directory(destination.parent)
                 item["promoted"] = True
                 self._write_journal(self.journal, payload)

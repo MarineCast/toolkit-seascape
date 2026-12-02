@@ -164,6 +164,9 @@ def _download_http_file(
     *,
     timeout: float,
 ) -> int:
+    from seascape.core.config.storage import outside_toolkit
+
+    outside_toolkit(destination)
     limit = int(source.get("maximum_bytes", source.get("expected_bytes", 0)))
     if limit < 0 or ("maximum_bytes" in source and limit == 0):
         raise ValueError("HTTP maximum_bytes must be positive when configured")
@@ -345,6 +348,9 @@ def _download_overpass(
     bbox: Mapping[str, float],
     timeout: float,
 ) -> tuple[int, dict[str, Any]]:
+    from seascape.core.config.storage import outside_toolkit
+
+    outside_toolkit(destination)
     """Download one bounded OSM/OpenSeaMap snapshot with endpoint fallback."""
 
     configured_endpoints = source.get("endpoints")
@@ -450,6 +456,9 @@ def _download_arcgis(
     timeout: float,
     page_size: int,
 ) -> int:
+    from seascape.core.config.storage import outside_toolkit
+
+    outside_toolkit(destination)
     layer_url = str(source["layer_url"]).rstrip("/")
     query_url = f"{layer_url}/query"
     base_params = {
@@ -522,6 +531,9 @@ def _download_wfs(
     timeout: float,
     page_size: int,
 ) -> int:
+    from seascape.core.config.storage import outside_toolkit
+
+    outside_toolkit(destination)
     url = str(source["url"])
     type_name = str(source["type_name"])
     features: list[dict[str, Any]] = []
@@ -649,6 +661,9 @@ def download_habitat_sources(
 
     config = load_habitat_download_config(section_name, config_path)
     replace = config.overwrite if overwrite is None else bool(overwrite)
+    from seascape.core.config.storage import outside_toolkit
+
+    outside_toolkit(config.raw_dir)
     config.raw_dir.mkdir(parents=True, exist_ok=True)
     manifest_path = config.raw_dir / "download_manifest.json"
     previous_manifest = (

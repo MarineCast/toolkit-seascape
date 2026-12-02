@@ -73,13 +73,15 @@ seascape --workspace "$SEASCAPE_WORKSPACE" build
 | `--check-inputs` | With `--dry-run`, inspect selected local prerequisites; return 1 on required missing, invalid or unverified inputs |
 | `--json` | With `--dry-run`, emit one JSON planning/preflight report; without `--check-inputs`, inspection status is `not_run` |
 | `--work-root PATH` | Select an explicit scratch location for processing/resume |
-| `--output-dir PATH` | Select the flat output directory; default `Data/Seascape` in the workspace |
+| `--output-dir PATH` | Select the flat output directory; default `SEASCAPE_DATA_ROOT`, otherwise `Data/Seascape` in an external workspace |
 | `--resume` | Reuse stages whose recorded checks pass |
 | `--overwrite` | Rebuild rather than reuse valid resume state |
 
-The default scratch path is `<workspace>/.seascape/work/seascape`. Successful full
-builds remove it. Consumer outputs use stable `<area>-r<resolution>-static.parquet` and optional
-`<area>-r<resolution>-dynamic.parquet` names. Only `catalog.json` accompanies them. There is no
+The default scratch path is `<SEASCAPE_DATA_ROOT>/tmp/build` (or
+`<workspace>/Data/Seascape/tmp/build` for an external workspace without that setting).
+Successful full builds remove only this owned directory; failed/partial runs retain it.
+See [external data configuration](CONFIGURATION.md#external-data-and-temporary-work). Consumer outputs use stable `<area>-r<resolution>-static.parquet` and optional
+`<area>-r<resolution>-dynamic.parquet` names. `catalog.json` indexes them; optional `raw/` and `tmp/` are excluded from the catalog. There is no
 data-release or promotion step. Failed scratch products remain available for repair.
 
 Input preflight uses the same dependency expansion and candidate configuration rendering as

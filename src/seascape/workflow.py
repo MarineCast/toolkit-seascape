@@ -28,6 +28,7 @@ from seascape.core.config.paths import (
     resolve_config_include,
     resolve_config_path,
 )
+from seascape.core.config.storage import managed_build
 
 StageRunner = Callable[["DomainBuildContext"], Any]
 
@@ -83,12 +84,15 @@ def plan_domain_layer_build(
     candidate_root: str | Path | None = None,
     stage_definitions: Sequence[DomainBuildStage] | None = None,
 ) -> DomainBuildPlan:
+    from seascape.core.config.storage import data_root, outside_toolkit
+
     canonical = project_root().resolve()
     candidate = (
         Path(candidate_root).expanduser().resolve()
         if candidate_root is not None
-        else canonical / ".seascape/work/seascape"
+        else data_root(canonical) / "tmp/build"
     )
+    candidate = outside_toolkit(candidate)
     available = tuple(stage_definitions or DOMAIN_LAYER_STAGES)
     for stage in available:
         for path in _declared_paths(candidate, stage):
@@ -371,11 +375,11 @@ def _run_environment_feature_catalog(ctx: DomainBuildContext) -> None:
 
 
 def _run_seascape_parquets(ctx: DomainBuildContext) -> None:
-    from seascape.domain_parquets import export_domain_parquets
+    from seascape.domain_parquets import export_domain_parquets, output_root
 
     export_domain_parquets(
         workspace=ctx.candidate_root,
-        output=ctx.output_dir or ctx.canonical_root / "Data/Seascape",
+        output=ctx.output_dir or output_root(ctx.canonical_root),
     )
 
 
@@ -871,10 +875,27 @@ def _rebase_candidate_values(
         return value
     candidate = Path(value).expanduser()
     if candidate.is_absolute():
+        from seascape.core.config.storage import data_root
+
+        manual = data_root() / "tmp/manual"
+        if candidate.is_relative_to(manual):
+            if candidate.is_relative_to(manual / "data/raw") and candidate.exists():
+                return value
+            return str(candidate_root / candidate.relative_to(manual))
         return value
     normalized = candidate.as_posix()
     if normalized == "data/raw" or normalized.startswith("data/raw/"):
-        return str((canonical_root / candidate).resolve())
+        return str(
+            (
+                (
+                    canonical_root
+                    if canonical_root != project_root()
+                    or (canonical_root / candidate).exists()
+                    else candidate_root
+                )
+                / candidate
+            ).resolve()
+        )
     if any(
         normalized == prefix or normalized.startswith(f"{prefix}/")
         for prefix in _CANDIDATE_PATH_PREFIXES
@@ -1260,6 +1281,7 @@ def _record_stage_state(
     )
 
 
+@managed_build
 def run_domain_layer_build(
     *,
     config_path: str | Path,

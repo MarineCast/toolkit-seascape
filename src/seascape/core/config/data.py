@@ -73,4 +73,6 @@ def load_data_config(
     from seascape.study import apply_study_config
 
     validate_metric_crs_settings(merged)
-    return apply_study_config(merged)
+    from .storage import route_data_paths
+
+    return apply_study_config(route_data_paths(merged))

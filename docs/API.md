@@ -26,11 +26,13 @@ Successful publication removes staged data/backups; small control directories,
 the reusable lock remain. Default successful builds already remove their owned
 computation scratch. Explicit work roots and failed builds remain resumable; supplied
 source inputs and other workflows' caches are never swept. `Data/Seascape` contains
-current flat products/catalog, separately keyed `research/` tables and preserved
+current flat products/catalog, reserved `raw/` and `tmp/` working directories,
+separately keyed `research/` tables and preserved
 user `.txt`/`.md` review notes. The legacy `audit_root` argument remains accepted for call compatibility but is not
 used to create or read audit files by the normal writer.
 The metrics-profile exporter validates its staged delivery and source identities
-inside this transaction before replacement; failed validation preserves the prior
+inside this transaction before replacement. Delivered files are journaled individually,
+with the catalog promoted last, so live raw/tmp paths retain their inodes. Failed validation preserves the prior
 delivery. Its staging callback is an internal integration hook, not a supported
 consumer extension API. See [metric rebuild](metric-rebuild.md#publication-hardening).
 

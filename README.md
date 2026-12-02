@@ -24,6 +24,11 @@ Seascape Toolkit turns reviewed geospatial sources into reproducible physical an
 
 The toolkit is for researchers, GIS users, and downstream applications that need analysis-ready features with source lineage, spatial support, and explicit missingness. Physical conditions and mapped evidence do **not** establish species occurrence or habitat suitability. Regional source data are not bundled. Completed outputs are flat per-area Parquets in `Data/Seascape` plus one `catalog.json` tracking when each area was last updated.
 
+Data location: configure `SEASCAPE_DATA_ROOT` in the repo/workspace `.env` to an
+external `Data/Seascape` directory. Full builds use its `tmp/build/` subtree and clean
+it after validated publication. Existing products and supplied raw inputs are preserved.
+See [storage and cleanup](docs/CONFIGURATION.md#external-data-and-temporary-work).
+
 ## v0.1.1 status and compatibility
 
 **v0.1.1 is a public preview**, not a stable `1.0` contract. It supports Python 3.14 on the Linux

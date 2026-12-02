@@ -139,7 +139,16 @@ def test_missing_raster_is_external_not_a_generated_product(workspace):
         "seascape-bathymetry",
         "seascape-geomorphometry",
     }
-    assert all(c["path"] == str(raster) and c["corrective_action"] for c in missing)
+    expected_paths = {
+        str(raster),  # Existing raw directory remains a supplied input.
+        str(
+            workspace
+            / ".seascape/candidate/data/raw/bathymetry/GEBCO_2026_MODEL_AREA.tif"
+        ),
+    }
+    assert all(
+        c["path"] in expected_paths and c["corrective_action"] for c in missing
+    ), missing
 
 
 def test_unrelated_family_inputs_do_not_block(workspace):

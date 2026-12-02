@@ -212,3 +212,11 @@ then the full suite, quality, docs, notebook and installed-wheel checks above.
 Keep `.env` untracked and out of distributions; only `.env.example` is shareable.
 Credential references remain variable names in YAML; never freeze tokens into
 workflow snapshots or provenance. See `docs/CONFIGURATION.md`.
+
+For external storage and disposable-build changes, first run
+`python -m pytest -q tests/test_storage_lifecycle.py tests/test_domain_parquets.py
+tests/test_workflow.py tests/test_preflight.py tests/test_historical.py`, then the full
+suite, quality/docs and installed notebook checks. Verify raw/tmp inode preservation,
+publication rollback, supplied-input preservation, failed-run retention, ownership and
+checkout write rejection. The current Seascape storage exception is documented in
+[configuration](CONFIGURATION.md#external-data-and-temporary-work).

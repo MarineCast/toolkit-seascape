@@ -19,8 +19,6 @@ from seascape.domain_parquets import (
     METADATA_KEY,
     AreaTables,
     _audit_root,
-    _copy_research_tree,
-    _copy_review_notes,
     _io_root,
     list_areas,
     write_areas,
@@ -403,10 +401,11 @@ def export_history(
         # output lock prevents a concurrent writer, and a fresh stage removes
         # areas that no longer intersect a changed request on --overwrite.
         with TransactionalFamilyPublisher(_io_root(output)) as writer:
-            staged = writer.stage_path(output)
+            from seascape.domain_parquets import _stage_delivery
+
+            staged = writer.staging / "delivery"
             write_areas(selected_areas, output=staged, audit_root=_audit_root(output))
-            _copy_research_tree(output, staged)
-            _copy_review_notes(output, staged)
+            _stage_delivery(writer, output, staged)
             writer.publish()
         temporary.replace(report_dest)
     finally:

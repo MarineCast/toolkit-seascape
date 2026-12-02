@@ -190,7 +190,8 @@ The workflow rewrites relative values beneath these prefixes into the candidate:
 - `config/feature_eligibility.yaml`
 - `docs/products.md`
 
-Relative `data/raw` paths use the configured input base (the canonical workspace by default).
+Existing relative `data/raw` inputs are retained references. Missing conventional raw paths
+are routed into the owned build candidate for acquisition and cleanup after success.
 Absolute source inputs remain permitted. Output settings and declared stage outputs must resolve
 inside the candidate, including through symlinks. Absolute canonical outputs, arbitrary relative
 output prefixes outside the candidate, traversal, and non-basename output filenames fail before
@@ -330,3 +331,48 @@ Before removing them, integrate qualified source/mask manifests and each produce
 network, native raster and halo routes, then independently validate their scientific outputs.
 The [producer routing inventory](shared-study-routing.md) documents implemented scientific routes,
 per-family remaining work and optional or source-blocked capabilities.
+
+## External data and temporary work
+
+As of 2026-11-03, Seascape supports `raw/` and `tmp/` inside its delivery directory.
+This is a Seascape-specific change to the earlier final-products-only storage policy.
+Set `SEASCAPE_DATA_ROOT` in the configuration workspace's `.env`; process environment
+values take precedence. Relative paths resolve against that workspace, not the source file.
+For the MarineCast grouped checkout use `../../Data/Seascape`. For a standalone clone,
+set an absolute external directory. Configurations, region corners and tokens remain in
+the repo; generated scientific data must remain outside the toolkit checkout.
+
+```text
+Data/Seascape/
+  catalog.json
+  <area>-r<resolution>-static.parquet
+  <area>-r<resolution>-dynamic.parquet
+  raw/                       # optional supplied/retained inputs; never swept
+  tmp/
+    build/                   # owned full-build downloads, intermediates and receipts
+    manual/                  # direct family acquisition/processing defaults
+    .build.lock              # small stable lock; never unlink during normal cleanup
+```
+
+`seascape build` uses `tmp/build` by default. Once all stages and final publication
+succeed, it removes that owned build directory, including newly acquired payloads.
+Failed or partial runs retain it for repair/resume. An ownership marker and exclusive
+lock prevent adopting an unrelated directory or running overlapping default builds.
+`--work-root` selects an external explicit work directory and retains it, including on
+success. Dry-run/preflight creates no directories or markers.
+
+Conventional producer `data/` and `outputs/` paths route under `tmp/manual` when
+`SEASCAPE_DATA_ROOT` is configured. During a full build, new acquisition and producer
+outputs route into `tmp/build`. A conventional download `raw_dir` uses the selected work area even when a directory of the same name already exists in the checkout. Existing raw sources remain references, not copies or
+cleanup targets. Direct family commands do not signal full pipeline completion, so their
+manual work remains retained. Absolute custom input paths retain their meaning; custom
+output/work paths inside a toolkit checkout are rejected by the protected writers.
+Existing repository caches are not moved or deleted by this configuration change.
+
+The flat catalog describes only final products. Publication replaces delivered files
+under the existing lock with a rollback journal and promotes the catalog last. It does
+not rename, copy or delete `raw/` or `tmp/`. These must be real directories, not symlinks.
+Readers use the same publication lock; direct filesystem readers must avoid reading
+mid-publication. Small recovery/lock state remains outside the delivery tree at the
+location documented in [API storage](API.md). Rebuilding after successful payload cleanup
+may require reacquisition and can encounter a different provider vintage.

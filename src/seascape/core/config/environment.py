@@ -12,14 +12,16 @@ from .paths import project_root
 _NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
 
-def environment_values() -> dict[str, str]:
+def environment_values(workspace: Path | None = None) -> dict[str, str]:
     """Process values override one explicit or workspace-local .env file.
 
     No parent search, shell execution, interpolation, or global environment mutation.
     Parse failures identify the line, never its potentially secret contents.
     """
     explicit = os.environ.get("SEASCAPE_ENV_FILE")
-    path = (project_root() / Path(explicit or ".env").expanduser()).resolve()
+    path = (
+        (workspace or project_root()) / Path(explicit or ".env").expanduser()
+    ).resolve()
     values: dict[str, str] = {}
     if explicit or path.exists():
         for number, line in enumerate(

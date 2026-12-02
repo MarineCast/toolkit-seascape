@@ -226,9 +226,10 @@ def test_bad_grains_and_metrics_fail_before_writing(tmp_path, failure):
     assert not (tmp_path / "out").exists()
 
 
-def test_export_aligns_rows_and_rejects_support_mismatch(tmp_path):
-    workspace = tmp_path / "work"
-    workspace.mkdir()
+@pytest.mark.parametrize("nested_work", [False, True])
+def test_export_aligns_rows_and_rejects_support_mismatch(tmp_path, nested_work):
+    workspace = tmp_path / "out/tmp/build" if nested_work else tmp_path / "work"
+    workspace.mkdir(parents=True)
     table = fixture_table()
     support = workspace / "support.parquet"
     source = workspace / "bathymetry.parquet"
@@ -277,7 +278,7 @@ def test_normal_plan_has_no_data_release_stages(tmp_path, monkeypatch):
 
     monkeypatch.setenv("SEASCAPE_WORKSPACE", str(tmp_path))
     plan = plan_domain_layer_build(config_path="config/data/project.yaml")
-    assert plan.candidate_root == tmp_path / ".seascape/work/seascape"
+    assert plan.candidate_root == tmp_path / "Data/Seascape/tmp/build"
     assert plan.stages[-1].name == "seascape-parquets"
     assert not any("release" in stage.name for stage in plan.stages)
 

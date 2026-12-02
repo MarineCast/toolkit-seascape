@@ -21,7 +21,6 @@ from seascape.core.artifacts import TransactionalFamilyPublisher
 from seascape.core.config.paths import project_root
 from seascape.metric_export import native_keys, project_metrics, supports_resolution
 
-DEFAULT_OUTPUT = Path("Data/Seascape")
 METADATA_KEY = b"seascape_domain"
 KEYS = ("H3_INDEX", "H3_RESOLUTION")
 
@@ -67,7 +66,9 @@ class AreaTables:
 
 def output_root(workspace: str | Path | None = None) -> Path:
     root = Path(workspace).expanduser().resolve() if workspace else project_root()
-    return root / DEFAULT_OUTPUT
+    from seascape.core.config.storage import data_root
+
+    return data_root(root)
 
 
 def _area_name(area: str) -> str:
@@ -97,11 +98,6 @@ def _review_notes(root: Path) -> list[Path]:
         if root.exists()
         else []
     )
-
-
-def _copy_review_notes(source: Path, destination: Path) -> None:
-    for path in _review_notes(source):
-        shutil.copyfile(path, destination / path.name)
 
 
 def validate_table(table: pa.Table, *, dynamic: bool) -> pa.Table:
@@ -163,16 +159,59 @@ def label_annual_dates(
     return table.append_column("date", dates).replace_schema_metadata(metadata)
 
 
+def _working_directories(root: Path) -> set[str]:
+    names = set()
+    for name in ("raw", "tmp"):
+        path = root / name
+        if path.is_symlink() or (path.exists() and not path.is_dir()):
+            raise ValueError(f"Seascape {name} must be a local directory")
+        if path.exists():
+            names.add(name)
+    return names
+
+
+def _stage_delivery(
+    writer: TransactionalFamilyPublisher, root: Path, staged: Path
+) -> None:
+    """Replace only delivered files; live raw/tmp directories keep their paths/inodes."""
+    old = _catalog(root)
+    current = _catalog(staged)
+    previous_files = {
+        name
+        for record in old.values()
+        for kind in ("static", "dynamic")
+        for name in record.get(kind, {}).values()
+    }
+    next_files = {
+        name
+        for record in current.values()
+        for kind in ("static", "dynamic")
+        for name in record.get(kind, {}).values()
+    }
+    if (root / ".DS_Store").exists() and not (root / ".DS_Store").is_symlink():
+        writer.stage_delete(root / ".DS_Store")
+    for name in sorted(previous_files - next_files):
+        writer.stage_delete(root / name)
+    for name in sorted(next_files):
+        (staged / name).replace(writer.stage_path(root / name))
+    (staged / "catalog.json").replace(writer.stage_manifest_path(root / "catalog.json"))
+
+
 def _catalog(root: Path) -> dict[str, Any]:
+    working = _working_directories(root)
     path = root / "catalog.json"
+    if path.is_symlink():
+        raise ValueError("Seascape catalog cannot be a symbolic link")
     if not path.exists():
-        if root.exists() and any(path.name != ".DS_Store" for path in root.iterdir()):
+        if root.exists() and any(
+            path.name not in working | {".DS_Store"} for path in root.iterdir()
+        ):
             raise ValueError("Output contains files without a Seascape catalog")
         return {}
     catalog = json.loads(path.read_text())
     if not isinstance(catalog, dict):
         raise ValueError("Invalid Seascape catalog")
-    expected = {"catalog.json"}
+    expected = {"catalog.json"} | working
     expected.update(path.name for path in _review_notes(root))
     if (root / "research").exists() or (root / "research").is_symlink():
         _research_tree(root)
@@ -191,6 +230,7 @@ def _catalog(root: Path) -> dict[str, Any]:
                 if (
                     not re.fullmatch(r"(?:[0-9]|1[0-5])", str(resolution))
                     or name != f"{area}-r{resolution}-{kind}.parquet"
+                    or (root / name).is_symlink()
                     or not (root / name).is_file()
                 ):
                     raise ValueError(f"Invalid or missing catalog file: {name}")
@@ -210,12 +250,6 @@ def _research_tree(root: Path) -> Path | None:
     if any(item.is_symlink() for item in path.rglob("*")):
         raise ValueError("Seascape research cannot contain symbolic links")
     return path
-
-
-def _copy_research_tree(source: Path, destination: Path) -> None:
-    path = _research_tree(source)
-    if path is not None:
-        shutil.copytree(path, destination / "research")
 
 
 def _resolution_variant(table: pa.Table, resolution: int) -> pa.Table:
@@ -277,6 +311,9 @@ def write_areas(
     Metadata, definitions and source context are embedded in the Parquet schema.
     """
     root = Path(output).expanduser().resolve() if output else output_root()
+    from seascape.core.config.storage import outside_toolkit
+
+    outside_toolkit(root)
     if audit_root is not None and Path(audit_root).resolve().is_relative_to(root):
         raise ValueError("Required audit storage must be outside public delivery")
     if not areas:
@@ -308,10 +345,8 @@ def write_areas(
         catalog = {
             area: record for area, record in catalog.items() if area not in retire_areas
         }
-        staged = writer.stage_path(root, terminal=True)
+        staged = writer.staging / "delivery"
         staged.mkdir()
-        _copy_research_tree(root, staged)
-        _copy_review_notes(root, staged)
         for area, previous_record in catalog.items():
             if area not in validated:
                 for kind in ("static", "dynamic"):
@@ -392,6 +427,7 @@ def write_areas(
         )
         if _validate_staged is not None:
             _validate_staged(staged)
+        _stage_delivery(writer, root, staged)
         writer.publish()
     return catalog
 
@@ -476,7 +512,10 @@ def export_domain_parquets(
             if relative is None:
                 continue
             source = (root / relative).resolve()
-            if not source.is_relative_to(root) or source.is_relative_to(destination):
+            if not source.is_relative_to(root) or (
+                source.is_relative_to(destination)
+                and not root.is_relative_to(destination / "tmp")
+            ):
                 raise ValueError("Source path escapes workspace or overlaps output")
             selected = sorted(
                 name

@@ -121,6 +121,9 @@ def download_gebco_geotiff(
         LOGGER.info("Using existing GEBCO GeoTIFF: %s", config.raw_path)
         return config.raw_path
 
+    from seascape.core.config.storage import outside_toolkit
+
+    outside_toolkit(config.raw_path)
     config.raw_path.parent.mkdir(parents=True, exist_ok=True)
     http = session or _retrying_session()
     grids = _response_json(

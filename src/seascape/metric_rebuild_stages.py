@@ -171,6 +171,10 @@ def acquire_sources(ctx):
         for item in cfg["sources"]:
             path = source_path(item["path"])
             acquisition = item.get("acquisition")
+            if not path.exists() and (acquisition or item.get("url")):
+                from seascape.core.config.storage import outside_toolkit
+
+                outside_toolkit(path)
             if not path.exists() and acquisition:
                 path.parent.mkdir(parents=True, exist_ok=True)
                 source = acquisition["source"]
@@ -595,7 +599,9 @@ def export_metrics(ctx):
             if paths:
                 variants[kind] = _combine([pq.read_table(p) for p in paths])
         additions[area] = AreaTables(**variants)
-    output = ctx.output_dir or ctx.canonical_root / "Data/Seascape"
+    from seascape.domain_parquets import output_root
+
+    output = ctx.output_dir or output_root(ctx.canonical_root)
     report = {}
 
     def validate_staged(staged):
