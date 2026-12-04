@@ -37,7 +37,10 @@ jobs:
           test -f "$workspace/config/data/environment_seascape.yaml"
           test -f "$workspace/config/data/presentation_settings.yaml"
           seascape --workspace "$workspace" build --dry-run
-      - run: seascape build --dry-run
+      - name: Plan from the checkout with external delivery
+        run: |
+          SEASCAPE_DATA_ROOT="$RUNNER_TEMP/seascape-delivery" seascape build --dry-run
+          test ! -e "$RUNNER_TEMP/seascape-delivery"
       - run: git diff --check
   consumer-install:
     # Keep required check contexts stable; matrix.os identifies the actual runner.

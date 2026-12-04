@@ -128,6 +128,10 @@ inventory and a keyed topology audit. Invalid geometry rejects by default; expli
 quarantine retains source identity and records changes without certifying the source geometry.
 
 Use `seascape --workspace PATH build` to process local sources and write flat area tables.
+An explicit external `candidate_root` supports a staged build with `publish=False`
+from a clean checkout. Absolute input paths remain usable without configuring delivery.
+To plan a default managed build from the source checkout, set `SEASCAPE_DATA_ROOT`
+to an external delivery directory. The dry run leaves that directory untouched.
 The CLI documents stage selection, resume, overwrite, acquisition and inspection flags through
 `--help`. Direct family APIs write their configured outputs; they do not create isolated candidates
 or export the current flat layout. Set `SEASCAPE_WORKSPACE` before calling them outside the workspace.

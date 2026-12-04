@@ -126,7 +126,13 @@ def test_resume_reuses_only_valid_stage_state_and_force_rebuilds(
     assert calls == ["root.txt", "leaf.txt", "root.txt", "leaf.txt"]
 
 
-def test_resume_invalidates_when_included_domain_config_changes(tmp_path: Path) -> None:
+def test_resume_invalidates_when_included_domain_config_changes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    empty_env = tmp_path / "empty.env"
+    empty_env.touch()
+    monkeypatch.setenv("SEASCAPE_ENV_FILE", str(empty_env))
+    monkeypatch.delenv("SEASCAPE_DATA_ROOT", raising=False)
     include = tmp_path / "seascape.yaml"
     include.write_text("schema_version: 1\n", encoding="utf-8")
     config = tmp_path / "config.yaml"

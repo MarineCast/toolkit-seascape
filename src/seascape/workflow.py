@@ -23,12 +23,13 @@ from seascape.core.artifacts.checksums import checksum_path
 from seascape.core.code_identity import package_code_identity
 from seascape.core.config.data import DOMAIN_CONFIG_KEYS, load_data_config
 from seascape.core.config.document import ConfigDocument
+from seascape.core.config.environment import environment_values
 from seascape.core.config.paths import (
     project_root,
     resolve_config_include,
     resolve_config_path,
 )
-from seascape.core.config.storage import managed_build
+from seascape.core.config.storage import data_root, managed_build, outside_toolkit
 
 StageRunner = Callable[["DomainBuildContext"], Any]
 
@@ -84,8 +85,6 @@ def plan_domain_layer_build(
     candidate_root: str | Path | None = None,
     stage_definitions: Sequence[DomainBuildStage] | None = None,
 ) -> DomainBuildPlan:
-    from seascape.core.config.storage import data_root, outside_toolkit
-
     canonical = project_root().resolve()
     candidate = (
         Path(candidate_root).expanduser().resolve()
@@ -859,26 +858,23 @@ _CANDIDATE_PATH_PREFIXES = (
 
 
 def _rebase_candidate_values(
-    value: Any, canonical_root: Path, candidate_root: Path
+    value: Any, canonical_root: Path, candidate_root: Path, manual: Path | None
 ) -> Any:
     if isinstance(value, dict):
         return {
-            key: _rebase_candidate_values(item, canonical_root, candidate_root)
+            key: _rebase_candidate_values(item, canonical_root, candidate_root, manual)
             for key, item in value.items()
         }
     if isinstance(value, list):
         return [
-            _rebase_candidate_values(item, canonical_root, candidate_root)
+            _rebase_candidate_values(item, canonical_root, candidate_root, manual)
             for item in value
         ]
     if not isinstance(value, str):
         return value
     candidate = Path(value).expanduser()
     if candidate.is_absolute():
-        from seascape.core.config.storage import data_root
-
-        manual = data_root() / "tmp/manual"
-        if candidate.is_relative_to(manual):
+        if manual is not None and candidate.is_relative_to(manual):
             if candidate.is_relative_to(manual / "data/raw") and candidate.exists():
                 return value
             return str(candidate_root / candidate.relative_to(manual))
@@ -998,7 +994,12 @@ def _render_candidate_config(
             )
     configured_base = Path(str(raw.get("base_directory", "."))).expanduser()
     input_root = (canonical_root / configured_base).resolve()
-    rendered = _rebase_candidate_values(raw, input_root, candidate_root)
+    manual = (
+        data_root(canonical_root) / "tmp/manual"
+        if environment_values(canonical_root).get("SEASCAPE_DATA_ROOT")
+        else None
+    )
+    rendered = _rebase_candidate_values(raw, input_root, candidate_root, manual)
     _validate_candidate_outputs(rendered, input_root, candidate_root)
     for key in DOMAIN_CONFIG_KEYS:
         rendered.pop(key, None)
